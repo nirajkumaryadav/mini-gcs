@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Socket.IO Test</title>
+    <script src="https://cdn.socket.io/4.4.1/socket.io.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        #status { font-weight: bold; }
+        #messages { height: 300px; border: 1px solid #ccc; overflow-y: auto; padding: 10px; margin: 10px 0; }
+        .message { margin-bottom: 5px; }
+        .system { color: gray; }
+        .server { color: green; }
+        .client { color: blue; }
+        input, button { padding: 5px; }
+        input { width: 70%; }
+        button { width: 25%; }
+    </style>
+</head>
+<body>
+    <h1>Socket.IO Test</h1>
+    <p>Status: <span id="status" style="color: red;">Disconnected</span></p>
+    
+    <div id="messages"></div>
+    
+    <div>
+        <input id="messageInput" type="text" placeholder="Type a message..." disabled />
+        <button id="sendButton" onclick="sendMessage()" disabled>Send</button>
+    </div>
+    
+    <script>
+        // DOM elements
+        const statusEl = document.getElementById('status');
+        const messagesEl = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        
+        // Add message to the messages div
+        function addMessage(type, text) {
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${type}`;
+            messageEl.innerText = `${new Date().toLocaleTimeString()} [${type}] ${text}`;
+            messagesEl.appendChild(messageEl);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+        
+        // Send a message to the server
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (message) {
+                socket.emit('test_message', message);
+                addMessage('client', `Sent: ${message}`);
+                messageInput.value = '';
+            }
+        }
+        
+        // Allow pressing Enter to send
+        messageInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+        
+        // Initialize Socket.IO connection
+        addMessage('system', 'Connecting to server...');
+        
+        const socket = io('http://localhost:5000', {
+            reconnection: true,
+            reconnectionAttempts: 5,
+            reconnectionDelay: 1000,
+            transports: ['polling'], // Use only polling for reliability
+            upgrade: false           // Don't try to upgrade to WebSocket
+        });
+        
+        // Socket event handlers
+        socket.on('connect', () => {
+            statusEl.innerText = 'Connected';
+            statusEl.style.color = 'green';
+            messageInput.disabled = false;
+            sendButton.disabled = false;
+            addMessage('system', 'Connected to server');
+        });
+        
+        socket.on('disconnect', () => {
+            statusEl.innerText = 'Disconnected';
+            statusEl.style.color = 'red';
+            messageInput.disabled = true;
+            sendButton.disabled = true;
+            addMessage('system', 'Disconnected from server');
+        });
+        
+        socket.on('connect_error', (error) => {
+            statusEl.innerText = 'Error: ' + error.message;
+            statusEl.style.color = 'red';
+            addMessage('system', `Connection error: ${error.message}`);
+        });
+        
+        socket.on('server_message', (data) => {
+            addMessage('server', data.message);
+        });
+        
+        socket.on('server_response', (data) => {
+            addMessage('server', data.response);
+        });
+    </script>
+</body>
+</html>
